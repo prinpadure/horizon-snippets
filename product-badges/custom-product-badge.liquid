@@ -1,0 +1,62 @@
+{%- doc -%}
+  Renders a product card badge: Sold out, Pre-order, Coming soon, Sale or New.
+  Priority: sold out > pre-order > coming soon > sale > new.
+  Uses Horizon's own badge classes and colors, so it matches the theme.
+
+  @param {product} product - The product to render a badge for.
+
+  @example
+  {% render 'custom-product-badge', product: closest.product %}
+{%- enddoc -%}
+
+{%- liquid
+  # ---- Edit these values ----
+  assign preorder_tag = 'pre-order'
+  assign coming_soon_tag = 'coming-soon'
+  assign new_days = 14
+  assign label_sold_out = 'Sold out'
+  assign label_preorder = 'Pre-order'
+  assign label_coming_soon = 'Coming soon'
+  assign label_sale = 'Sale'
+  assign label_new = 'New'
+  # ---------------------------
+
+  assign badge_label = ''
+  assign badge_color_class = 'color-custom-badge-sale'
+
+  if product == blank
+    # no product, no badge
+  elsif product.available == false
+    assign badge_label = label_sold_out
+    assign badge_color_class = 'color-custom-badge-sold-out'
+  elsif product.tags contains preorder_tag
+    assign badge_label = label_preorder
+  elsif product.tags contains coming_soon_tag
+    assign badge_label = label_coming_soon
+  elsif product.compare_at_price > product.price
+    assign badge_label = label_sale
+  elsif new_days > 0
+    assign published_seconds = product.published_at | date: '%s' | plus: 0
+    assign age_seconds = 'now' | date: '%s' | minus: published_seconds
+    assign window_seconds = new_days | times: 86400
+    if age_seconds >= 0 and age_seconds <= window_seconds
+      assign badge_label = label_new
+    endif
+  endif
+-%}
+
+{%- if badge_label != blank -%}
+  <div
+    class="product-badges product-badges--{{ settings.badge_position }}"
+    style="
+      --badge-border-radius: {{ settings.badge_corner_radius }}px;
+      --badge-font-family: var(--font-{{ settings.badge_font_family }}--family);
+      --badge-font-weight: var(--font-{{ settings.badge_font_family }}--weight);
+      --badge-text-transform: {{ settings.badge_text_transform }};
+    "
+  >
+    <div class="product-badges__badge product-badges__badge--rectangle {{ badge_color_class }}">
+      {{- badge_label | escape -}}
+    </div>
+  </div>
+{%- endif -%}
