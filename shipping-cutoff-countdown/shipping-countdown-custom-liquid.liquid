@@ -1,0 +1,126 @@
+{%- comment -%}
+  Shipping cutoff countdown: copy-paste version for any Online Store 2.0 theme
+  (Horizon, Dawn and most others). Paste everything into a "Custom Liquid" block
+  or section in the theme editor, then edit the five lines below.
+{%- endcomment -%}
+
+{%- liquid
+  # ===== Edit these =====
+  assign cutoff_date = '2026-12-18'
+  # 24-hour time in your store's time zone
+  assign cutoff_time = '14:00'
+  # Hide the bar until this many days before the cutoff. 0 = always show
+  assign show_days_before = 14
+  assign message = 'Order within [countdown] for delivery before Christmas 🎄'
+  # Shown after the cutoff. Leave empty ('') to hide the bar
+  assign ended_message = 'Christmas shipping has closed. Gift cards are delivered instantly!'
+  # ===== Stop editing =====
+
+  assign uid = block.id | default: section.id
+  assign tz_offset = 'now' | date: '%z'
+  assign tz_hours = tz_offset | slice: 0, 3
+  assign tz_minutes = tz_offset | slice: 3, 2
+  assign cutoff_iso = cutoff_date | append: 'T' | append: cutoff_time | append: ':00' | append: tz_hours | append: ':' | append: tz_minutes
+  assign parts = message | split: '[countdown]'
+-%}
+
+<shipping-cutoff-countdown
+  id="scc-{{ uid }}"
+  class="scc"
+  data-cutoff="{{ cutoff_iso }}"
+  data-days-before="{{ show_days_before }}"
+  hidden
+>
+  <p class="scc__message" data-running>
+    {{- parts[0] -}}
+    <span class="scc__timer" role="timer">
+      <span data-unit="d"></span>
+      <span data-unit="h"></span>
+      <span data-unit="m"></span>
+      <span data-unit="s"></span>
+    </span>
+    {{- parts[1] -}}
+  </p>
+  {%- if ended_message != '' -%}
+    <p class="scc__message" data-ended hidden>{{ ended_message }}</p>
+  {%- endif -%}
+</shipping-cutoff-countdown>
+
+<style>
+  .scc {
+    display: flex;
+    justify-content: center;
+    margin: 0.5rem 0;
+    padding: 0.6rem 1rem;
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, currentColor 8%, transparent);
+    text-align: center;
+  }
+  .scc[hidden],
+  .scc [hidden] {
+    display: none;
+  }
+  .scc__message {
+    margin: 0;
+  }
+  .scc__timer {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+</style>
+
+<script>
+  if (!customElements.get('shipping-cutoff-countdown')) {
+    customElements.define(
+      'shipping-cutoff-countdown',
+      class extends HTMLElement {
+        connectedCallback() {
+          this.cutoff = Date.parse(this.dataset.cutoff);
+          this.windowStart = this.cutoff - Number(this.dataset.daysBefore) * 86400000;
+          if (Number.isNaN(this.cutoff)) return;
+          this.tick();
+          this.timer = setInterval(() => this.tick(), 1000);
+        }
+
+        disconnectedCallback() {
+          clearInterval(this.timer);
+        }
+
+        tick() {
+          const now = Date.now();
+          const left = this.cutoff - now;
+          const running = this.querySelector('[data-running]');
+          const ended = this.querySelector('[data-ended]');
+
+          if (left <= 0) {
+            clearInterval(this.timer);
+            running.hidden = true;
+            if (ended) ended.hidden = false;
+            this.hidden = !ended;
+            return;
+          }
+
+          if (this.dataset.daysBefore !== '0' && now < this.windowStart) {
+            this.hidden = true;
+            return;
+          }
+
+          const pad = (n) => String(n).padStart(2, '0');
+          const d = Math.floor(left / 86400000);
+          const values = {
+            d: d > 0 ? d + 'd' : '',
+            h: pad(Math.floor((left % 86400000) / 3600000)) + 'h',
+            m: pad(Math.floor((left % 3600000) / 60000)) + 'm',
+            s: pad(Math.floor((left % 60000) / 1000)) + 's',
+          };
+          for (const el of this.querySelectorAll('[data-unit]')) {
+            el.textContent = values[el.dataset.unit];
+            el.hidden = !values[el.dataset.unit];
+          }
+          this.hidden = false;
+        }
+      }
+    );
+  }
+</script>

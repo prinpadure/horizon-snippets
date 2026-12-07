@@ -1,0 +1,437 @@
+{%- doc -%}
+  Renders a live countdown to a shipping cutoff, such as the last day to order for
+  Christmas delivery. The merchant message holds a [countdown] token where the timer
+  appears. After the cutoff the block shows an optional ended message or hides itself.
+  The cutoff is entered in the store's time zone; the timer updates in the browser.
+{%- enddoc -%}
+
+{%- liquid
+  assign block_settings = block.settings
+
+  # Build an ISO 8601 cutoff in the store's time zone, e.g. 2026-12-18T14:00:00+01:00
+  assign cutoff_date = block_settings.cutoff_date | strip
+  assign cutoff_time = block_settings.cutoff_time | strip | default: '00:00'
+  assign tz_offset = 'now' | date: '%z'
+  assign tz_hours = tz_offset | slice: 0, 3
+  assign tz_minutes = tz_offset | slice: 3, 2
+  assign cutoff_epoch = 0
+
+  # Accept only YYYY-MM-DD: the parser would otherwise read 12/05/2026 as 12 May
+  assign date_dash_1 = cutoff_date | slice: 4, 1
+  assign date_dash_2 = cutoff_date | slice: 7, 1
+  if cutoff_date.size == 10 and date_dash_1 == '-' and date_dash_2 == '-'
+    assign cutoff_iso = cutoff_date | append: 'T' | append: cutoff_time | append: ':00' | append: tz_hours | append: ':' | append: tz_minutes
+    assign cutoff_epoch = cutoff_iso | date: '%s' | plus: 0
+  endif
+
+  # Anything before 2000-01-01 means the date did not parse
+  if cutoff_epoch > 946684800
+    assign now_epoch = 'now' | date: '%s' | plus: 0
+    assign remaining = cutoff_epoch | minus: now_epoch
+    assign window_start = 0
+    if block_settings.show_days_before > 0
+      assign window_seconds = block_settings.show_days_before | times: 86400
+      assign window_start = cutoff_epoch | minus: window_seconds
+    endif
+
+    if remaining <= 0
+      assign state = 'ended'
+    elsif window_start > 0 and now_epoch < window_start
+      assign state = 'upcoming'
+    else
+      assign state = 'running'
+    endif
+  else
+    assign state = 'invalid'
+  endif
+
+  assign has_ended_message = false
+  assign ended_plain = block_settings.ended_message | strip_html | strip
+  if ended_plain != ''
+    assign has_ended_message = true
+  endif
+
+  # In the theme editor keep the block visible so it can be selected and edited
+  assign show_running = false
+  if state == 'running'
+    assign show_running = true
+  elsif state == 'upcoming' and request.design_mode
+    assign show_running = true
+  endif
+
+  assign show_ended = false
+  if state == 'ended' and has_ended_message
+    assign show_ended = true
+  endif
+
+  # Initial values, corrected by JavaScript on load because pages can be cached
+  if remaining > 0
+    assign days = remaining | divided_by: 86400
+    assign hours = remaining | modulo: 86400 | divided_by: 3600
+    assign minutes = remaining | modulo: 3600 | divided_by: 60
+    assign seconds = remaining | modulo: 60
+  else
+    assign days = 0
+    assign hours = 0
+    assign minutes = 0
+    assign seconds = 0
+  endif
+
+  # Split the merchant message around the [countdown] token
+  assign message = block_settings.message
+  if message contains '[countdown]'
+    assign message_parts = message | split: '[countdown]'
+    assign message_before = message_parts[0]
+    assign message_after = message_parts[1]
+  else
+    assign message_before = message | append: ' '
+    assign message_after = ''
+  endif
+
+  assign alignment = block_settings.alignment | default: 'left'
+  case alignment
+    when 'center'
+      assign justify = 'center'
+    when 'right'
+      assign justify = 'flex-end'
+    else
+      assign justify = 'flex-start'
+  endcase
+-%}
+
+{%- if state == 'invalid' -%}
+  {%- if request.design_mode -%}
+    <p
+      class="shipping-countdown__editor-notice"
+      {{ block.shopify_attributes }}
+    >
+      {{ 'content.shipping_countdown_invalid_date' | t }}
+    </p>
+  {%- endif -%}
+{%- else -%}
+  <script
+    src="{{ 'shipping-countdown.js' | asset_url }}"
+    type="module"
+    fetchpriority="low"
+  ></script>
+
+  <shipping-countdown
+    class="shipping-countdown spacing-style"
+    style="
+      {% render 'spacing-style', settings: block_settings %}
+      --shipping-countdown-justify: {{ justify }};
+      {% if block_settings.text_color != blank %}--shipping-countdown-color: {{ block_settings.text_color }};{% endif %}
+      {% if block_settings.background_color != blank and block_settings.background_color.alpha > 0 %}--shipping-countdown-background: {{ block_settings.background_color }};{% endif %}
+    "
+    data-cutoff="{{ cutoff_epoch | times: 1000 }}"
+    {% if window_start > 0 %}
+      data-window-start="{{ window_start | times: 1000 }}"
+    {% endif %}
+    data-show-seconds="{{ block_settings.show_seconds }}"
+    {% unless show_running or show_ended or request.design_mode %}
+      hidden
+    {% endunless %}
+    {{ block.shopify_attributes }}
+  >
+    <div
+      class="shipping-countdown__inner{% if block_settings.background_color != blank and block_settings.background_color.alpha > 0 %} shipping-countdown__inner--filled{% endif %}"
+    >
+      {%- if block_settings.icon != 'none' -%}
+        {% render 'icon-or-image',
+          icon: block_settings.icon,
+          image_upload: blank,
+          width: 20,
+          class_name: 'shipping-countdown__icon'
+        %}
+      {%- endif -%}
+
+      <p
+        class="shipping-countdown__message"
+        ref="running"
+        {% unless show_running %}
+          hidden
+        {% endunless %}
+      >
+        {{- message_before -}}
+        <span
+          class="shipping-countdown__timer"
+          role="timer"
+        >
+          <span
+            class="shipping-countdown__unit"
+            ref="daysUnit"
+            {% if days == 0 %}
+              hidden
+            {% endif %}
+          >
+            <span ref="days">{{ days }}</span>
+            <span aria-hidden="true">{{ 'content.shipping_countdown_days_short' | t }}</span>
+            <span class="visually-hidden">{{ 'content.shipping_countdown_days' | t }}</span>
+          </span>
+          <span class="shipping-countdown__unit">
+            <span ref="hours">{{ hours | prepend: '0' | slice: -2, 2 }}</span>
+            <span aria-hidden="true">{{ 'content.shipping_countdown_hours_short' | t }}</span>
+            <span class="visually-hidden">{{ 'content.shipping_countdown_hours' | t }}</span>
+          </span>
+          <span class="shipping-countdown__unit">
+            <span ref="minutes">{{ minutes | prepend: '0' | slice: -2, 2 }}</span>
+            <span aria-hidden="true">{{ 'content.shipping_countdown_minutes_short' | t }}</span>
+            <span class="visually-hidden">{{ 'content.shipping_countdown_minutes' | t }}</span>
+          </span>
+          {%- if block_settings.show_seconds -%}
+            <span class="shipping-countdown__unit">
+              <span ref="seconds">{{ seconds | prepend: '0' | slice: -2, 2 }}</span>
+              <span aria-hidden="true">{{ 'content.shipping_countdown_seconds_short' | t }}</span>
+              <span class="visually-hidden">{{ 'content.shipping_countdown_seconds' | t }}</span>
+            </span>
+          {%- endif -%}
+        </span>
+        {{- message_after -}}
+      </p>
+
+      {%- if has_ended_message -%}
+        <p
+          class="shipping-countdown__message"
+          ref="ended"
+          {% unless show_ended %}
+            hidden
+          {% endunless %}
+        >
+          {{ block_settings.ended_message }}
+        </p>
+      {%- elsif state == 'ended' and request.design_mode -%}
+        <p class="shipping-countdown__message shipping-countdown__editor-notice">
+          {{ 'content.shipping_countdown_ended_editor' | t }}
+        </p>
+      {%- endif -%}
+    </div>
+  </shipping-countdown>
+{%- endif -%}
+
+{% stylesheet %}
+  .shipping-countdown {
+    display: flex;
+    justify-content: var(--shipping-countdown-justify, flex-start);
+    min-width: 0;
+    color: var(--shipping-countdown-color, inherit);
+  }
+
+  .shipping-countdown[hidden] {
+    display: none;
+  }
+
+  .shipping-countdown__inner {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gap-xs);
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .shipping-countdown__inner--filled {
+    padding-block: var(--padding-xs);
+    padding-inline: var(--padding-md);
+    border-radius: var(--style-border-radius-sm);
+    background-color: var(--shipping-countdown-background);
+  }
+
+  .shipping-countdown__icon {
+    flex-shrink: 0;
+    width: var(--icon-size-sm);
+    height: var(--icon-size-sm);
+  }
+
+  .shipping-countdown__message {
+    margin: 0;
+    font-size: var(--font-paragraph--size);
+    line-height: var(--font-paragraph--line-height);
+    overflow-wrap: anywhere;
+  }
+
+  .shipping-countdown__timer {
+    display: inline-flex;
+    gap: 0.35em;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* inline-flex drops the whitespace between the number and its unit: 2d, not 2 d */
+  .shipping-countdown__unit {
+    display: inline-flex;
+  }
+
+  .shipping-countdown__unit[hidden] {
+    display: none;
+  }
+
+  .shipping-countdown__editor-notice {
+    font-size: var(--font-paragraph--size);
+    opacity: var(--opacity-70);
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:names.shipping_countdown",
+  "tag": null,
+  "settings": [
+    {
+      "type": "header",
+      "content": "t:content.shipping_countdown_cutoff"
+    },
+    {
+      "type": "text",
+      "id": "cutoff_date",
+      "label": "t:settings.cutoff_date",
+      "info": "t:info.cutoff_date",
+      "placeholder": "2026-12-18"
+    },
+    {
+      "type": "text",
+      "id": "cutoff_time",
+      "label": "t:settings.cutoff_time",
+      "info": "t:info.cutoff_time",
+      "default": "14:00"
+    },
+    {
+      "type": "range",
+      "id": "show_days_before",
+      "label": "t:settings.show_days_before",
+      "info": "t:info.show_days_before",
+      "min": 0,
+      "max": 60,
+      "step": 1,
+      "default": 14
+    },
+    {
+      "type": "header",
+      "content": "t:content.text"
+    },
+    {
+      "type": "inline_richtext",
+      "id": "message",
+      "label": "t:settings.countdown_message",
+      "info": "t:info.countdown_message",
+      "default": "t:text_defaults.shipping_countdown_message"
+    },
+    {
+      "type": "inline_richtext",
+      "id": "ended_message",
+      "label": "t:settings.ended_message",
+      "info": "t:info.ended_message"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_seconds",
+      "label": "t:settings.show_seconds",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "t:content.appearance"
+    },
+    {
+      "type": "select",
+      "id": "icon",
+      "label": "t:settings.icon",
+      "options": [
+        {
+          "value": "none",
+          "label": "t:options.none"
+        },
+        {
+          "value": "truck",
+          "label": "t:options.truck"
+        },
+        {
+          "value": "stopwatch",
+          "label": "t:options.stopwatch"
+        },
+        {
+          "value": "snowflake",
+          "label": "t:options.snowflake"
+        },
+        {
+          "value": "box",
+          "label": "t:options.box"
+        },
+        {
+          "value": "plane",
+          "label": "t:options.plane"
+        }
+      ],
+      "default": "truck"
+    },
+    {
+      "type": "text_alignment",
+      "id": "alignment",
+      "label": "t:settings.alignment",
+      "default": "left"
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "t:settings.text_color",
+      "placeholder": "t:settings.default"
+    },
+    {
+      "type": "color",
+      "id": "background_color",
+      "label": "t:settings.background_color",
+      "alpha": true,
+      "default": "rgba(0,0,0,0)"
+    },
+    {
+      "type": "header",
+      "content": "t:content.padding"
+    },
+    {
+      "type": "range",
+      "id": "padding-block-start",
+      "label": "t:settings.top",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding-block-end",
+      "label": "t:settings.bottom",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding-inline-start",
+      "label": "t:settings.left",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding-inline-end",
+      "label": "t:settings.right",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 0
+    }
+  ],
+  "presets": [
+    {
+      "name": "t:names.shipping_countdown",
+      "category": "t:categories.product"
+    }
+  ]
+}
+{% endschema %}

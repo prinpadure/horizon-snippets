@@ -28,4 +28,4 @@ Horizon only shows "Sold out" and "Sale" on product cards. This snippet adds **P
 
 ## Want it installed for you?
 
-I install and customize Horizon snippets for Shopify stores. _Add your booking link here._
+I install and customize Horizon snippets for Shopify stores. [Book a 30-minute call](https://calendly.com/rares-holota/30min).
