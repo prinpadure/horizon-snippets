@@ -5,7 +5,7 @@ Small, copy-paste Shopify snippets for the Horizon theme that replace paid apps.
 | Snippet | What it does | Tested on | Video |
 |---|---|---|---|
 | [product-badges](product-badges) | New, Pre-order and Coming soon badges on product cards | Horizon 4.3.0 | _coming soon_ |
-| [shipping-cutoff-countdown](shipping-cutoff-countdown) | Live "Order within 2d 04h 12m for Christmas delivery" countdown | Horizon 4.3.0 | _coming soon_ |
+| [shipping-cutoff-countdown](shipping-cutoff-countdown) | Live "Order within 2d 04h 12m for on-time delivery" countdown | Horizon 4.3.0 | _coming soon_ |
 
 ## Notes
 

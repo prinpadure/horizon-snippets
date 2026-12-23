@@ -6,14 +6,14 @@
 
 {%- liquid
   # ===== Edit these =====
-  assign cutoff_date = '2026-12-18'
+  assign cutoff_date = '2027-12-31'
   # 24-hour time in your store's time zone
   assign cutoff_time = '14:00'
   # Hide the bar until this many days before the cutoff. 0 = always show
-  assign show_days_before = 14
-  assign message = 'Order within [countdown] for delivery before Christmas 🎄'
+  assign show_days_before = 0
+  assign message = 'Order within [countdown] for on-time delivery 🚚'
   # Shown after the cutoff. Leave empty ('') to hide the bar
-  assign ended_message = 'Christmas shipping has closed. Gift cards are delivered instantly!'
+  assign ended_message = 'This shipping deadline has passed. Gift cards are delivered instantly!'
   # ===== Stop editing =====
 
   assign uid = block.id | default: section.id

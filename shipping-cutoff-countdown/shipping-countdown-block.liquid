@@ -16,7 +16,7 @@
 {%- liquid
   assign block_settings = block.settings
 
-  # Build an ISO 8601 cutoff in the store's time zone, e.g. 2026-12-18T14:00:00+01:00
+  # Build an ISO 8601 cutoff in the store's time zone, e.g. 2027-12-31T14:00:00+01:00
   assign cutoff_date = block_settings.cutoff_date | strip
   assign cutoff_time = block_settings.cutoff_time | strip | default: '00:00'
   assign tz_offset = 'now' | date: '%z'
@@ -113,7 +113,7 @@
       class="shipping-countdown__editor-notice"
       {{ block.shopify_attributes }}
     >
-      Shipping countdown: enter a cutoff date as YYYY-MM-DD, for example 2026-12-18.
+      Shipping countdown: enter a cutoff date as YYYY-MM-DD, for example 2027-12-31.
     </p>
   {%- endif -%}
 {%- else -%}
@@ -421,8 +421,8 @@
       "type": "text",
       "id": "cutoff_date",
       "label": "Cutoff date",
-      "info": "Format YYYY-MM-DD, for example 2026-12-18. Uses your store's time zone.",
-      "placeholder": "2026-12-18"
+      "info": "Format YYYY-MM-DD, for example 2027-12-31. Uses your store's time zone.",
+      "placeholder": "2027-12-31"
     },
     {
       "type": "text",
@@ -450,7 +450,7 @@
       "id": "message",
       "label": "Message",
       "info": "Type [countdown] where the timer should appear.",
-      "default": "Order within [countdown] for delivery before Christmas"
+      "default": "Order within [countdown] for on-time delivery"
     },
     {
       "type": "inline_richtext",

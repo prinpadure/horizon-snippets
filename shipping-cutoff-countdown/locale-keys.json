@@ -9,7 +9,7 @@
       "shipping_countdown_minutes_short": "m",
       "shipping_countdown_seconds": "seconds",
       "shipping_countdown_seconds_short": "s",
-      "shipping_countdown_invalid_date": "Shipping countdown: enter a cutoff date as YYYY-MM-DD, for example 2026-12-18.",
+      "shipping_countdown_invalid_date": "Shipping countdown: enter a cutoff date as YYYY-MM-DD, for example 2027-12-31.",
       "shipping_countdown_ended_editor": "The cutoff has passed, so this block is hidden on your store. Add a message after cutoff or set a new date."
     }
   },
@@ -19,7 +19,7 @@
     },
     "info": {
       "countdown_message": "Type [countdown] where the timer should appear.",
-      "cutoff_date": "Format YYYY-MM-DD, for example 2026-12-18. Uses your store's time zone.",
+      "cutoff_date": "Format YYYY-MM-DD, for example 2027-12-31. Uses your store's time zone.",
       "cutoff_time": "24-hour format, for example 14:00.",
       "ended_message": "Shown after the cutoff. Leave empty to hide the block.",
       "show_days_before": "Days before the cutoff. Set to 0 to show it right away."
@@ -36,7 +36,7 @@
       "show_seconds": "Show seconds"
     },
     "text_defaults": {
-      "shipping_countdown_message": "Order within [countdown] for delivery before Christmas"
+      "shipping_countdown_message": "Order within [countdown] for on-time delivery"
     }
   }
 }

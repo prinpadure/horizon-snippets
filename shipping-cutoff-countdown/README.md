@@ -1,6 +1,6 @@
 # Shipping cutoff countdown
 
-A live countdown on your product pages: **"Order within 2d 04h 12m 09s for delivery before Christmas."** It hides itself until the days before your deadline, then switches to your own message (or disappears) once the cutoff passes. No app, no monthly fee.
+A live countdown on your product pages: **"Order within 2d 04h 12m 09s for on-time delivery."** You can keep it hidden until the days before your deadline, and it switches to your own message (or disappears) once the cutoff passes. No app, no monthly fee.
 
 - Tested on: Horizon 4.3.0
 - Should also work in Dawn and other Online Store 2.0 themes (option A)
@@ -13,7 +13,7 @@ A live countdown on your product pages: **"Order within 2d 04h 12m 09s for deliv
 3. Edit the five lines at the top: cutoff date, cutoff time, how many days before to start showing it, your message, and the message after the cutoff.
 4. Save.
 
-Use `[countdown]` in the message where the timer should appear. Write the date as `YYYY-MM-DD`.
+Use `[countdown]` in the message where the timer should appear. Write the date as `YYYY-MM-DD`. The example date is only a placeholder, so set your own. The bar shows right away by default; set `show_days_before` to `14` to show it only in the last two weeks.
 
 ## Option B: Horizon theme block with editor settings (about 1 minute)
 
@@ -42,7 +42,7 @@ If your store is in several languages, use the split version instead. Its labels
 - The cutoff is in **your store's time zone** (Settings → General). Shoppers see the time left from wherever they are.
 - Liquid renders it on the page; a few lines of JavaScript keep it ticking. Pages Shopify has cached still show the right time.
 - Screen readers hear "2 days 04 hours 12 minutes", not "2d 04h 12m".
-- The time zone offset is taken when the page renders, so a cutoff on the far side of a daylight-saving change can be off by an hour. For a December cutoff this doesn't matter.
+- The time zone offset is taken when the page renders, so a cutoff on the far side of a daylight-saving change can be off by an hour. If your cutoff is after the next clock change, check the time again once the clocks have changed.
 
 ## Want it installed for you?
 

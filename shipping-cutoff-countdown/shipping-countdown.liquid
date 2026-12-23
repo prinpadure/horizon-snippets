@@ -8,7 +8,7 @@
 {%- liquid
   assign block_settings = block.settings
 
-  # Build an ISO 8601 cutoff in the store's time zone, e.g. 2026-12-18T14:00:00+01:00
+  # Build an ISO 8601 cutoff in the store's time zone, e.g. 2027-12-31T14:00:00+01:00
   assign cutoff_date = block_settings.cutoff_date | strip
   assign cutoff_time = block_settings.cutoff_time | strip | default: '00:00'
   assign tz_offset = 'now' | date: '%z'
@@ -285,7 +285,7 @@
       "id": "cutoff_date",
       "label": "t:settings.cutoff_date",
       "info": "t:info.cutoff_date",
-      "placeholder": "2026-12-18"
+      "placeholder": "2027-12-31"
     },
     {
       "type": "text",
