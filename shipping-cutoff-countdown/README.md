@@ -4,7 +4,7 @@ A live countdown on your product pages: **"Order within 2d 04h 12m 09s for on-ti
 
 - Tested on: Horizon 4.3.0
 - Should also work in Dawn and other Online Store 2.0 themes (option A)
-- Video: _link coming soon_
+- Video: [Add a Shipping Countdown to Shopify (Free, No App)](https://youtu.be/sVxZ5mxNKlE)
 
 ## Option A: paste into a Custom Liquid block (any theme, about 2 minutes)
 
