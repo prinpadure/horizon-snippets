@@ -1,0 +1,200 @@
+{%- comment -%}
+  Free shipping bar: copy-paste version for Shopify themes.
+  In the theme editor, add a "Custom Liquid" section under Header, paste
+  everything, then edit the lines below.
+{%- endcomment -%}
+
+{%- liquid
+  # ===== Edit these =====
+  # Order amount that gets free shipping, in your store's main currency
+  assign free_shipping_from = 50
+  # Type [amount] where the money should appear
+  assign empty_message = 'Free shipping on orders over [amount]'
+  assign progress_message = 'You are [amount] away from free shipping 🚚'
+  assign success_message = 'You have free shipping! 🎉'
+  assign bar_color = '#2e7d32'
+  # true = show under the header on every page. false = only on the cart page and in the cart drawer
+  assign show_on_every_page = true
+  # Selling in other currencies? Add their amounts, like 'USD:60, GBP:45'
+  assign other_currencies = ''
+  # ===== Stop editing =====
+
+  # In a currency without its own amount the bar stays hidden, so it never shows a wrong promise
+  assign cart_currency = cart.currency.iso_code
+  assign threshold = 0
+  if cart_currency == shop.currency
+    assign threshold = free_shipping_from
+  endif
+  assign currency_pairs = other_currencies | split: ','
+  for pair in currency_pairs
+    assign pair_parts = pair | split: ':'
+    assign pair_code = pair_parts[0] | strip | upcase
+    if pair_code == cart_currency
+      assign threshold = pair_parts[1] | strip
+    endif
+  endfor
+  # Shopify counts money in cents
+  assign threshold = threshold | times: 100 | round
+
+  # Total after discounts, without items that are not shipped (gift cards, downloads)
+  assign total = cart.total_price
+  for item in cart.items
+    unless item.requires_shipping
+      assign total = total | minus: item.final_line_price
+    endunless
+  endfor
+  assign total = total | at_least: 0
+  assign remaining = threshold | minus: total
+
+  assign progress = 0
+  assign message = ''
+  if threshold > 0
+    if cart.item_count == 0
+      assign amount = threshold | money_without_trailing_zeros
+      assign message = empty_message | replace: '[amount]', amount
+    elsif cart.requires_shipping and remaining > 0
+      assign amount = remaining | money_without_trailing_zeros
+      assign message = progress_message | replace: '[amount]', amount
+      assign progress = total | times: 100 | divided_by: threshold
+    elsif cart.requires_shipping
+      assign message = success_message
+      assign progress = 100
+    endif
+  endif
+
+  assign show_here = show_on_every_page
+  if template.name == 'cart'
+    assign show_here = true
+  endif
+-%}
+
+<free-shipping-bar class="fsb-source"{% unless show_here %} data-drawer-only{% endunless %}>
+  <div class="fsb" style="--fsb-progress: {{ progress }}%; --fsb-color: {{ bar_color }}"{% if message == '' %} hidden{% endif %}>
+    <p class="fsb__message" role="status">{{ message }}</p>
+    <div class="fsb__track" aria-hidden="true"><span class="fsb__fill"></span></div>
+  </div>
+</free-shipping-bar>
+
+<style>
+  .fsb-source {
+    display: block;
+  }
+  .fsb-source[data-drawer-only],
+  .fsb[hidden] {
+    display: none;
+  }
+  .fsb {
+    flex-shrink: 0;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 512px;
+    margin-inline: auto;
+    padding: 12px 16px;
+    text-align: center;
+  }
+  .fsb__message {
+    margin: 0 0 8px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .fsb__track {
+    height: 6px;
+    overflow: hidden;
+    border-radius: 16px;
+    background: color-mix(in srgb, currentColor 15%, transparent);
+  }
+  .fsb__fill {
+    display: block;
+    width: var(--fsb-progress);
+    height: 100%;
+    border-radius: inherit;
+    background: var(--fsb-color);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .fsb__fill {
+      transition: width 0.5s ease;
+    }
+  }
+</style>
+
+<script>
+  if (!customElements.get('free-shipping-bar')) {
+    customElements.define(
+      'free-shipping-bar',
+      class extends HTMLElement {
+        connectedCallback() {
+          this.bar = this.querySelector('.fsb');
+          this.section = this.closest('.shopify-section');
+          if (!this.bar || !this.section) return;
+
+          // Refresh after any request that changes the cart, whichever theme or app sent it
+          this.cartWatcher = new PerformanceObserver((list) => {
+            const changed = list.getEntries().some((entry) => /\/cart\/(add|change|update|clear)(\.js|\.json)?(\?|$)/.test(entry.name));
+            if (changed) this.refresh();
+          });
+          this.cartWatcher.observe({ type: 'resource' });
+
+          // The Back button can bring back a page with an old cart
+          this.onPageShow = (event) => {
+            const [navigation] = performance.getEntriesByType('navigation');
+            if (event.persisted || navigation?.type === 'back_forward') this.refresh();
+          };
+          window.addEventListener('pageshow', this.onPageShow);
+
+          if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => this.addToDrawer(), { once: true });
+          } else {
+            this.addToDrawer();
+          }
+        }
+
+        disconnectedCallback() {
+          this.cartWatcher?.disconnect();
+          this.request?.abort();
+          this.drawerBar?.remove();
+          window.removeEventListener('pageshow', this.onPageShow);
+        }
+
+        // Puts a copy of the bar at the top of the cart drawer (Horizon, then Dawn)
+        addToDrawer() {
+          if (!this.isConnected || this.drawerBar?.isConnected) return;
+          const horizon = document.querySelector('cart-drawer-component');
+          const dawn = document.querySelector('#CartDrawer .drawer__header');
+          if (!horizon && !dawn) return;
+
+          this.drawerBar ??= this.bar.cloneNode(true);
+          if (horizon) horizon.prepend(this.drawerBar);
+          else dawn.after(this.drawerBar);
+        }
+
+        // Asks Shopify for a fresh copy of this section, so Liquid does all the math
+        async refresh() {
+          this.request?.abort();
+          const request = (this.request = new AbortController());
+          const url = new URL(location.href);
+          url.searchParams.set('section_id', this.section.id.replace('shopify-section-', ''));
+
+          try {
+            const response = await fetch(url, { cache: 'no-store', signal: request.signal });
+            if (!response.ok) return;
+            const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const fresh = page.querySelector('free-shipping-bar .fsb');
+            if (!fresh || request.signal.aborted) return;
+
+            this.addToDrawer();
+            for (const bar of [this.bar, this.drawerBar]) {
+              if (!bar) continue;
+              bar.hidden = fresh.hidden;
+              bar.style.cssText = fresh.style.cssText;
+              const text = bar.querySelector('.fsb__message');
+              const freshText = fresh.querySelector('.fsb__message').innerHTML;
+              if (text.innerHTML !== freshText) text.innerHTML = freshText;
+            }
+          } catch (error) {
+            if (error.name !== 'AbortError') console.warn('[free-shipping-bar]', error);
+          }
+        }
+      }
+    );
+  }
+</script>

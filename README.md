@@ -6,6 +6,7 @@ Small, copy-paste Shopify snippets for the Horizon theme that replace paid apps.
 |---|---|---|---|
 | [product-badges](product-badges) | New, Pre-order and Coming soon badges on product cards | Horizon 4.3.0 | _coming soon_ |
 | [shipping-cutoff-countdown](shipping-cutoff-countdown) | Live "Order within 2d 04h 12m for on-time delivery" countdown | Horizon 4.3.0 | [Watch](https://youtu.be/sVxZ5mxNKlE) |
+| [free-shipping-bar](free-shipping-bar) | "You are €20 away from free shipping" progress bar in the header, cart page and cart drawer | Horizon 4.3.0, Dawn 16.2.0 | _coming soon_ |
 
 ## Notes
 
